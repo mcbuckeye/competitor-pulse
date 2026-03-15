@@ -1,0 +1,43 @@
+services:
+  competitorpulse-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: competitorpulse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - competitorpulse-pgdata:/var/lib/postgresql/data
+    networks:
+      - dokploy-network
+  competitorpulse-backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@competitorpulse-postgres:5432/competitorpulse
+    depends_on:
+      - competitorpulse-postgres
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - dokploy-network
+  competitorpulse-frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "3052:80"
+    depends_on:
+      - competitorpulse-backend
+    networks:
+      - dokploy-network
+networks:
+  dokploy-network:
+    external: true
+volumes:
+  competitorpulse-pgdata:
+    name: competitorpulse-pgdata
